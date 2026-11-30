@@ -79,9 +79,38 @@ It complements the fixture suite rather than replacing its failure injection.
 
 ## Evaluation before deployment
 
-See [SCALE](SCALE.md) for measured lexical behavior. Live quality is separate:
-`scripts/evaluate.py --run-live` accepts a user-provided held-out question set and
-pinned provider configuration. It sends only questions, never human annotations,
-and retains journals, acceptance, usage, optional configured-price cost estimates,
-source recall and latency. Human answer-support and contradiction judgments remain
-explicitly unscored until independent review. No live benchmark is run by default.
+See [SCALE](SCALE.md) for lexical behavior. To establish a live knowledge baseline,
+prepare the [held-out manifest](WORKFLOWS.md#held-out-manifest) and a local provider
+configuration. Use an absolute path to a trusted token counter. Record the API
+endpoint, model alias, deployment identifier, input and output token prices,
+window, and output limit. Use `key_env` to name the credential environment
+variable. Where supported, use `reasoning_effort` to pin the provider's mode.
+
+```sh
+uv sync --directory ../Teto --locked --python 3.13.12
+python3 scripts/evaluate.py --run-live \
+  --wiki /path/to/wiki --config /path/to/provider.json \
+  --cases /path/to/cases.json --manifest /path/to/manifest.json \
+  --teto ../Teto --output /path/to/new-run \
+  --max-requests 8 --max-model-calls 96 --max-cost-usd 0.40
+```
+
+Use the Teto revision from the [offline evidence workflow](../.github/workflows/ohmu-evidence.yml).
+The evaluator reserves up to 12 model calls per question and estimates a
+worst-case cost using the configured token window and prices. It refuses a run
+whose reservation exceeds the stated budget. The run records observed calls and
+provider-reported usage. Cost estimates can differ from provider billing.
+
+Ohmu checks the expected snapshot inside the workflow before any model request.
+The provider receives the questions and evidence returned by retrieval tools.
+The original annotations, manifest, journals, and acceptance reports stay in
+the local evidence directory. Treat `evaluation.json` as the completion marker.
+A failed case leaves diagnostic artifacts without that marker. Use `score.json`
+for the repeatable Teto score and `baseline.json` for metrics, coverage, wall
+time, and usage by language and scenario.
+
+Score the saved artifact again with `teto score ohmu`, using the archived
+`cases.json` and the suite ID as the artifact ID. Record support and contradiction
+judgments using the [independent review protocol](WORKFLOWS.md#independent-review).
+Use reviewed baselines to propose release thresholds. The regular CI job uses a
+loopback provider and synthetic cases.

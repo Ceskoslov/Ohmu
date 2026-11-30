@@ -68,6 +68,12 @@ jobs:
               --ohmu "$producer" --binary "$CARGO_TARGET_DIR/debug/ohmu" \
               --teto teto/.venv/bin/teto --output "$EVIDENCE_DIR/$producer"
           done
+      - name: Verify the pinned baseline and independent review over loopback
+        run: |
+          python3 -m unittest discover -s ohmu/scripts -p 'test_evaluation_review.py'
+          python3 ohmu/scripts/check_evaluation_baseline.py \
+            --binary "$CARGO_TARGET_DIR/debug/ohmu" --teto teto \
+            --output "$EVIDENCE_DIR/knowledge-quality"
       - name: Archive evidence and score reports
         if: always()
         uses: actions/upload-artifact@b7c566b772e6b6bfb58ed0dc250532a479d7789f # v6

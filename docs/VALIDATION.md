@@ -258,3 +258,24 @@ Both producer checks passed locally with byte-identical rescoring. A missing
 binary preserved the fixture log and timing, and a deliberately changed rescore
 failed the check with both reports retained. Hosted execution and artifact upload
 remain unverified. The fixture provides no live model quality measurement.
+
+## M5-B and M5-C evaluation checks
+
+The offline evidence workflow also runs the review tests and a separate
+loopback baseline. It uses a synthetic corpus and the real `ask` CLI to
+distinguish quote identity from claim support and correctly attributed conflict.
+The review tests cover missing and unresolved labels, stale source versions,
+and mismatching input digests.
+
+```sh
+python3 -m unittest discover -s scripts -p 'test_evaluation_review.py'
+evidence_root="$(mktemp -d)"
+python3 scripts/check_evaluation_baseline.py \
+  --binary target/debug/ohmu --teto ../Teto --output "$evidence_root/quality"
+```
+
+The loopback probe verifies that an insufficient budget is rejected before
+network work. It edits a page during the first case and checks that the next
+case fails before a provider request. The earlier journal and acceptance report
+remain available. The probe also rescored a completed run offline and verified
+byte-identical output. The hosted workflow is pending.

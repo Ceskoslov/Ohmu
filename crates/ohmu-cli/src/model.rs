@@ -4,7 +4,10 @@ use agent_harness_provider_openai::{
     OpenAiCompatibleAdapter, OpenAiConfig, RequestBudget, RequestTokenCounter, ReqwestTransport,
 };
 use clap::Args;
-use ohmu_nausicaa::workflow::{WorkflowBudget, WorkflowKind, run_workflow};
+use ohmu_core::ContentHash;
+use ohmu_nausicaa::workflow::{
+    WorkflowBudget, WorkflowKind, WorkflowRequest, run_workflow_request,
+};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Seek, Write},
@@ -20,11 +23,17 @@ pub struct ModelArgs {
     question: String,
     #[arg(long, default_value = ".")]
     wiki: PathBuf,
+    /// Refuse model requests unless the frozen Wiki matches this snapshot hash.
+    #[arg(long, value_parser = |value: &str| ContentHash::new(value))]
+    expected_snapshot: Option<ContentHash>,
     /// Complete trusted chat-completions endpoint (not an ingestion URL).
     #[arg(long)]
     endpoint: String,
     #[arg(long)]
     model: String,
+    /// Send a reasoning effort override to a provider that supports it.
+    #[arg(long, value_parser = ["none", "low", "medium", "high", "max"])]
+    reasoning_effort: Option<String>,
     /// Trusted model-specific executable. Receives request JSON on stdin;
     /// returns {"input_tokens":N} on stdout. No shell is involved.
     #[arg(long)]
@@ -104,6 +113,11 @@ pub fn run(args: ModelArgs, kind: WorkflowKind) -> Result<(&'static str, Value, 
         }
         let wiki = Arc::new(ohmu_engine::Wiki::open(&args.wiki)?);
         let mut config = OpenAiConfig::new(&args.endpoint, &args.model);
+        if let Some(effort) = args.reasoning_effort {
+            config
+                .extra_body
+                .insert("reasoning_effort".into(), json!(effort));
+        }
         config.api_key = if args.no_api_key {
             None
         } else {
@@ -127,12 +141,15 @@ pub fn run(args: ModelArgs, kind: WorkflowKind) -> Result<(&'static str, Value, 
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        rt.block_on(run_workflow(
+        rt.block_on(run_workflow_request(
             wiki,
             Arc::new(provider),
-            kind,
-            &args.question,
-            &args.events,
+            WorkflowRequest {
+                kind,
+                question: &args.question,
+                event_path: &args.events,
+                expected_snapshot: args.expected_snapshot.as_ref(),
+            },
             WorkflowBudget::default(),
             CancellationToken::new(),
         ))

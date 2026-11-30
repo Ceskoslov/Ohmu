@@ -17,6 +17,14 @@ pub enum WorkflowKind {
     Compile,
 }
 
+pub struct WorkflowRequest<'a> {
+    pub kind: WorkflowKind,
+    pub question: &'a str,
+    pub event_path: &'a Path,
+    /// When set, refuse to contact the model unless the frozen snapshot matches.
+    pub expected_snapshot: Option<&'a ContentHash>,
+}
+
 #[derive(Clone, Debug)]
 pub struct WorkflowBudget {
     pub model_calls: usize,
@@ -246,6 +254,35 @@ pub async fn run_workflow(
     budget: WorkflowBudget,
     cancellation: CancellationToken,
 ) -> Result<WorkflowReport, Box<dyn std::error::Error + Send + Sync>> {
+    run_workflow_request(
+        wiki,
+        model,
+        WorkflowRequest {
+            kind,
+            question,
+            event_path,
+            expected_snapshot: None,
+        },
+        budget,
+        cancellation,
+    )
+    .await
+}
+
+/// Run a workflow with an optional caller-pinned snapshot.
+pub async fn run_workflow_request(
+    wiki: Arc<Wiki>,
+    model: Arc<dyn ModelAdapter>,
+    request: WorkflowRequest<'_>,
+    budget: WorkflowBudget,
+    cancellation: CancellationToken,
+) -> Result<WorkflowReport, Box<dyn std::error::Error + Send + Sync>> {
+    let WorkflowRequest {
+        kind,
+        question,
+        event_path,
+        expected_snapshot,
+    } = request;
     if question.trim().is_empty()
         || question.len() > 16384
         || budget.model_calls == 0
@@ -260,6 +297,11 @@ pub async fn run_workflow(
     }
     let started = Instant::now();
     let snapshot = wiki.freeze_snapshot()?;
+    if let Some(expected) = expected_snapshot
+        && expected != &snapshot.id
+    {
+        return Err(format!("expected snapshot {expected}, found {}", snapshot.id).into());
+    }
     let view = Arc::new(wiki.frozen_view(&snapshot.id)?);
     let expires = started + budget.deadline;
     std::fs::OpenOptions::new()
