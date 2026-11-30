@@ -139,6 +139,32 @@ tests exercise the native provider over loopback, cite immutable evidence,
 project tool permissions, persist receipts, and test publication approval and
 operation recovery. The regular CI job still tests Ohmu's pinned Git packages.
 
+### M5-D qualification
+
+Ohmu `9df71667d7944db117512555af45cb783b45923e` passed the locked workspace
+tests with the supported Git pin `a2ab5b3` and with the local candidate
+`ba6ead800f709514f09ee7bee9701e42fe0d097a`. Both runs used Rust 1.98.0 on
+x86-64 WSL2 and resolved one harness core and one native provider. The suite
+exercised the loopback CLI, hidden apply denial, exact approval, and receipt
+persistence before the next model request.
+
+- The candidate reopened three M5-A journals from the supported Git-pin
+  producer. Each turn reported a completed terminal state with no unknown
+  calls, and each journal retained its exact bytes.
+- A separate process exited after an approved publication committed and before
+  the runtime persisted its receipt. On restart the candidate reported recovery
+  required and recorded one unknown receipt. Ohmu resolved the outcome by
+  operation ID. The page bytes and inode stayed unchanged, the journal showed
+  one execution start, and a second recovery recorded no additional receipt.
+- Editing the wiki during approval invalidated the prepared action. The
+  candidate returned a failed receipt, preserved the external edit, and
+  created no publication operation.
+
+The local pinned test command took 10.71 seconds. The candidate probe command
+took 7.15 seconds with an existing build cache. These are one-run diagnostics
+from separate Cargo target directories. Hosted checkout, dependency setup, and
+workflow duration remain unverified. `a2ab5b3` is the release pin.
+
 ## Tool and host extensions
 
 | Tool | Contract | Stage |
