@@ -8,10 +8,10 @@ PDFs; compile persistent linked knowledge; answer with source evidence. Markdown
 remains editable content authority. All model-authored content is staged for
 explicit review and apply.
 
-The agreed initial delivery is **S0: complete design plus a runnable scaffold**.
-M1–M4 below describe the full product and must not be presented as complete at
-S0. The initial scaffold was local-only. The user subsequently created
-[the Ohmu remote](https://github.com/Ceskoslov/Ohmu) and authorized staged
+The initial delivery was **S0: complete design plus a runnable scaffold**.
+M1–M4 delivered the local wiki. M5 plans an evaluation path for changes to
+retrieval, prompts, and model configuration. The initial scaffold was local-only.
+The user subsequently created [the Ohmu remote](https://github.com/Ceskoslov/Ohmu) and authorized staged
 implementation and synchronization to `origin/main`.
 README is bilingual with language switch links; other documents are English.
 
@@ -187,6 +187,132 @@ consumer compatibility matrix; upgrades are intentional PRs, not floating branch
 Package installable Linux CLI artifacts after the Ubuntu verification job
 passes. Native Windows support, team services and an MCP server remain separate
 decisions.
+
+## M5. Evidence for knowledge quality
+
+**Status: M5-A and M5-B pass locally. M5-C has a recorded live pilot. M5-D is
+qualified locally.** The hosted checks and release calibration remain open.
+Depends on M3 and M4.
+
+Land an Ohmu-owned offline regression check (M5-A), then a held-out review
+protocol (M5-B), then an opt-in live baseline (M5-C). Candidate runtime
+qualification (M5-D) can branch from trunk independently. A pin bump is a
+separate decision after qualification. Treat M5-C and any pin bump as
+review gates for the first provider run and the released runtime change,
+respectively.
+
+| PR | Starts after | Files or directories |
+| --- | --- | --- |
+| M5-A. Offline producer check | Trunk | `scripts/`, `.github/workflows/`, [VALIDATION](VALIDATION.md) |
+| M5-B. Held-out review protocol | M5-A | `scripts/`, public or synthetic fixtures, [WORKFLOWS](WORKFLOWS.md) |
+| M5-C. Live baseline | M5-B and an approved dataset, provider, and budget | `scripts/evaluate.py`, evaluation scripts, [RELEASE](RELEASE.md), aggregate [results](results/README.md) |
+| M5-D. Runtime candidate qualification | Trunk | [NAUSICAA](NAUSICAA.md), [VALIDATION](VALIDATION.md), candidate workflow or probe if needed |
+
+### Evidence and ownership
+
+Nausicaa's evidence job exercises Ohmu `9df7166` with Teto `0704944`.
+A local run of the fixture from Nausicaa `ba6ead8` against those revisions
+accepted an exact citation and an abstention, rejected a forged locator, and
+refused changed, incomplete, missing, or unreadable artifacts. The job in
+Nausicaa pins the producer. M5-A tests the Ohmu commit under review.
+[Nausicaa evidence job](https://github.com/Ceskoslov/Nausicaa/blob/ba6ead800f709514f09ee7bee9701e42fe0d097a/.github/workflows/teto.yml).
+
+Ohmu owns source revisions, snapshot and locator validation, workflow acceptance,
+and publication reconciliation. Nausicaa owns tool policy, exact prepared
+actions, cancellation, and runtime receipts. Teto scores saved evidence and owns
+evaluation policy. Teto v0.4 can accept completed evidence through its Jobs API.
+Use its pinned CLI for M5. A Teto verdict grants no publication authority.
+[Ohmu integration contract](NAUSICAA.md) ·
+[Teto roadmap](https://github.com/Ceskoslov/Teto/blob/07049447b71f27b23f86438d517cce2990a58dd0/ROADMAP.md).
+
+### M5-A. Check the Ohmu producer on each change
+
+- [x] Run the pinned Nausicaa loopback fixture against the current Ohmu
+  binary through `scripts/evaluate.py`. Score its `evaluation.json` with
+  pinned `teto score ohmu` and the original annotations.
+- [x] Check the report contents. Require the exact citation to pass,
+  the forged locator to fail acceptance, and the valid abstention to pass
+  with quote verification unscored. Reject a changed annotation digest or
+  missing case. Reject a partial artifact from an aborted producer, and keep
+  its completed journals. The Teto CLI can exit zero after reporting a failed
+  case, so its exit status alone cannot gate this job.
+- [x] Run the real CLI and scorer offline without credentials, using a loopback
+  provider. Score the same saved inputs twice and compare bytes. Record the
+  pinned producer fixture's wall time on the same runner before switching to
+  the current producer. Fail if any case exceeds the evaluator's 150-second
+  subprocess timeout.
+- [ ] Verify the first hosted run archives the synthetic source, snapshot ID,
+  journals, acceptance reports, score, and revision pins. The
+  [workflow](../.github/workflows/ohmu-evidence.yml) requests artifact upload
+  on both success and failure. See [local validation](VALIDATION.md#m5-a-offline-producer-evidence).
+
+### M5-B. Define held-out evidence and independent review
+
+- [x] Version a corpus and question manifest with stable case IDs, source
+  revision IDs, expected abstention, and language and scenario labels.
+  Include Chinese, English, and mixed-language questions, plus missing
+  evidence, conflicting sources, and stale revisions. Keep development examples
+  out of the held-out set. Keep private source bytes and labels in authorized
+  local storage.
+- [x] Define claim-level human review against the cited passages and expected
+  evidence. Record answer support and contradiction handling separately, with a
+  rubric revision and an explicit unresolved state. Resolve disagreements
+  before using labels to calibrate a policy. Report label coverage for each
+  slice. Keep reviewed labels with their original case and run digests.
+- [x] Test digest mismatches, stale revisions, and missing labels. Drive
+  `ask` against a synthetic snapshot with both an exact quote that fails to
+  support its claim and a correctly attributed contradiction. Verify that human
+  review can distinguish them and that missing labels stay unscored.
+- [ ] Check the first hosted timing alongside M5-A on the same runner.
+  The workflow records both elapsed times and uses the existing 25-minute
+  job limit. The annotation check runs outside the query path.
+
+### M5-C. Record the first opt-in live baseline
+
+- [x] Pin the snapshot, annotations, producer, scorer, model deployment, token
+  counter, and request and estimated cost budgets. Check the snapshot inside
+  `ask` before dispatch. Verify that a mixed-snapshot or aborted run retains
+  evidence without a completed evaluation, and that scoring can be repeated
+  offline.
+- [x] Report host acceptance, quote verification, expected-source recall, and
+  abstention by slice. Track P50/P95 wall time, workflow deadlines, usage, and
+  cost with documented prices separately from lexical search timing.
+- [x] Retain the first approved provider baseline. The [DeepSeek pilot](results/README.md#deepseek-knowledge-pilot)
+  completed all eight cases. Every answer failed host acceptance, so there were
+  no accepted claims to review. The conflict case remains unscored.
+- [ ] Record independent human answer support and contradiction handling once
+  a follow-up run has eligible claims.
+- [ ] Use the retained baseline to propose comparison thresholds. Keep semantic
+  metrics observational until the labels and baseline support a release gate.
+  Before using `teto gate`, agree on a versioned Suite Run export with Teto and
+  verify that the export preserves annotations, coverage, and verdicts.
+
+### M5-D. Qualify one Nausicaa candidate
+
+- [x] Run the [candidate compatibility check](NAUSICAA.md#candidate-compatibility)
+  on Nausicaa `ba6ead800f709514f09ee7bee9701e42fe0d097a` alongside the
+  locked Git baseline. Verify one core and one native provider, then exercise
+  the loopback CLI, hidden apply denial, stale approval, and persisted receipts
+  before the next model call.
+- [x] Reopen journals from the supported producer without changing their
+  bytes. Interrupt an approved publication, reconcile it by Ohmu operation ID,
+  and verify that restart never repeats an uncertain write. Record revisions
+  and toolchain beside the results. [Local qualification](NAUSICAA.md#m5-d-qualification).
+- [ ] Confirm the candidate completes within the hosted 20-minute CI job.
+- [ ] Propose a separate manifest and lockfile update only when a named Ohmu
+  workflow or maintenance requirement needs it. Run the full Rust and local-host
+  checks in [VALIDATION](VALIDATION.md) before recording a new supported pin.
+
+### Work after M5
+
+The first pilot recorded four answer-schema failures. Test a clearer claim
+schema before changing retrieval. Re-run the same cases to check whether the
+schema failures disappear and whether the answers then pass citation validation.
+Use these as diagnostic criteria. Test
+the original reference hardware if a release needs that performance claim. Revisit
+Teto Jobs only for a named asynchronous consumer. Consider Nausicaa restart
+continuation only for a workflow with durable budget state and explicit
+reconciliation. Current publication recovery stays in Ohmu.
 
 ## Acceptance, rollout and maintenance
 
