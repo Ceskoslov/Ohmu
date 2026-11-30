@@ -1,0 +1,76 @@
+name: Ohmu evidence compatibility
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  offline-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Set evidence and build directories
+        run: |
+          mkdir "$RUNNER_TEMP/ohmu-evidence"
+          {
+            printf 'EVIDENCE_DIR=%s/ohmu-evidence\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/ohmu-evidence-build\n' "$RUNNER_TEMP"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          path: ohmu
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: 9df71667d7944db117512555af45cb783b45923e
+          path: ohmu-baseline
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: Ceskoslov/Nausicaa
+          ref: ba6ead800f709514f09ee7bee9701e42fe0d097a
+          path: nausicaa
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: Ceskoslov/Teto
+          ref: 07049447b71f27b23f86438d517cce2990a58dd0
+          path: teto
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: "0.10.10"
+      - name: Prepare locked dependencies and record revisions
+        run: |
+          {
+            printf 'ohmu %s\n' "$(git -C ohmu rev-parse HEAD)"
+            printf 'ohmu-baseline %s\n' "$(git -C ohmu-baseline rev-parse HEAD)"
+            printf 'nausicaa-fixture %s\n' "$(git -C nausicaa rev-parse HEAD)"
+            printf 'teto %s\n' "$(git -C teto rev-parse HEAD)"
+          } > "$EVIDENCE_DIR/versions.txt"
+          rustup toolchain install 1.98.0 --profile minimal
+          rustc +1.98.0 --version >> "$EVIDENCE_DIR/versions.txt"
+          python3 --version >> "$EVIDENCE_DIR/versions.txt"
+          cargo +1.98.0 fetch --locked --manifest-path ohmu-baseline/Cargo.toml
+          cargo +1.98.0 fetch --locked --manifest-path ohmu/Cargo.toml
+          uv sync --directory teto --locked --python 3.13.12
+          printf 'Teto %s\n' "$(teto/.venv/bin/python --version)" >> "$EVIDENCE_DIR/versions.txt"
+      - name: Verify baseline and current producer artifacts offline
+        run: |
+          for producer in ohmu-baseline ohmu; do
+            cargo +1.98.0 build --locked --offline -p ohmu-cli --manifest-path "$producer/Cargo.toml"
+            python3 ohmu/scripts/check_ohmu_evidence.py \
+              --fixture nausicaa/.github/scripts/check_ohmu_evidence.py \
+              --ohmu "$producer" --binary "$CARGO_TARGET_DIR/debug/ohmu" \
+              --teto teto/.venv/bin/teto --output "$EVIDENCE_DIR/$producer"
+          done
+      - name: Archive evidence and score reports
+        if: always()
+        uses: actions/upload-artifact@b7c566b772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ohmu-offline-evidence
+          path: ${{ runner.temp }}/ohmu-evidence/

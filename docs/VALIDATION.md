@@ -218,3 +218,43 @@ platforms: [run 40874147443](https://github.com/Ceskoslov/Ohmu/actions/runs/4087
 Current hosted packaging results are published in the
 [CI workflow](https://github.com/Ceskoslov/Ohmu/actions/workflows/ci.yml); do not
 interpret the workflow configuration alone as a completed run.
+
+## M5-A offline producer evidence
+
+The [Ohmu evidence workflow](../.github/workflows/ohmu-evidence.yml) runs on pushes
+and pull requests. It builds the fixed Ohmu baseline `9df7166` and the commit
+under test with their locked dependencies. Both use the same loopback fixture
+from Nausicaa `ba6ead8` and the Teto scorer at `0704944`. The workflow records
+the checkout revisions and toolchain versions and requests artifact upload even
+if a check fails.
+
+The fixture drives `init`, `ingest`, `snapshot`, and `ask` with a synthetic
+source. It checks an exact citation, a forged locator, and a valid abstention.
+It also checks changed annotations, incomplete cases, and missing or unreadable
+evidence. An aborted evaluation retains completed journals. The Ohmu runner
+scores the saved evidence again and compares both reports byte for byte.
+
+To run against your current checkout, use sibling Nausicaa and Teto checkouts at
+the pins in the workflow. Fetch the locked dependencies before running the
+fixture.
+
+```sh
+cargo fetch --locked
+cargo build -p ohmu-cli --locked --offline
+uv sync --directory ../Teto --locked --python 3.13.12
+evidence_root="$(mktemp -d)"
+python3 scripts/check_ohmu_evidence.py \
+  --fixture ../Nausicaa/.github/scripts/check_ohmu_evidence.py \
+  --ohmu . --binary target/debug/ohmu --teto ../Teto/.venv/bin/teto \
+  --output "$evidence_root/current"
+```
+
+The output contains the fixture log, elapsed wall time, source, snapshot,
+annotations, journals, acceptance reports, and score reports. The timer covers
+the complete loopback fixture and its initial scoring, including negative cases.
+It excludes compilation and the repeat scoring pass.
+
+Both producer checks passed locally with byte-identical rescoring. A missing
+binary preserved the fixture log and timing, and a deliberately changed rescore
+failed the check with both reports retained. Hosted execution and artifact upload
+remain unverified. The fixture provides no live model quality measurement.
