@@ -90,3 +90,65 @@ cancellation. They do not measure live answer support. Opt-in live evaluation
 must pin endpoint/model/counter, use held-out human annotations and report quote
 correctness, answer support, contradictions, abstention, usage/cost and latency
 separately. No API credentials or paid requests are required by ordinary tests.
+
+## Held-out manifest
+
+Keep development examples separate from held-out cases. Include Chinese,
+English, and mixed-language questions, missing evidence, conflicting sources,
+and stale source revisions. Keep private source bytes and annotations in
+authorized local storage.
+
+Use the following files to pin a suite.
+
+| File | Required fields |
+| --- | --- |
+| Teto cases JSON array | Each case has a stable `id`, `question`, `expected_sources` as a list of source IDs, and a Boolean `expected_abstain`. |
+| Ohmu manifest JSON object | `schema_version` is `1`, `suite_id` identifies the suite, `snapshot_id` is the ID returned by `ohmu --json snapshot`, and `cases_sha256` is the lowercase SHA-256 of the original cases file. |
+| Each manifest case | `id` matches a Teto case. `language` is `zh`, `en`, or `mixed`. `scenario` is `answerable`, `missing_evidence`, `conflicting_sources`, or `stale_revision`. `source_versions` lists objects with `source_id`, `revision`, and `artifact`. |
+
+List every case once in the manifest's `cases` array. Pin each expected source
+to a version in the snapshot. For a `stale_revision` case, identify the absent
+versions in `stale_source_versions`. Pin a version of each of those source IDs
+in `source_versions`. A retained historical version can still be valid within
+a snapshot, so a stale locator test must target a version absent from that
+snapshot.
+
+## Independent review
+
+Review each accepted claim against its cited passages and the expected evidence.
+Use the `ohmu-claims-v1` rubric for the following judgments.
+
+- Label a claim `supported` if the cited evidence supports the full statement,
+  including its scope and qualifiers. Label it `unsupported` if the evidence
+  only supports part of the statement, or if the claim misstates the evidence.
+- Label contradiction handling `correct` if the answer describes the conflict
+  and attributes each side. Label it `incorrect` if the answer misses an
+  expected conflict, invents one, or misrepresents either side. Review this for
+  each accepted conflicting-sources case and each accepted answer that asserts
+  a contradiction.
+- Use `unresolved` for conflicting reviews or insufficient review evidence.
+  Resolve disagreements before using the labels to calibrate a release policy.
+
+Use a separate labels JSON file with `schema_version` set to `1`,
+`rubric_version` set to `ohmu-claims-v1`, and `evaluation_sha256`,
+`cases_sha256`, `manifest_sha256`, and `snapshot_sha256` set to the lowercase
+SHA-256 of the original files. In the labels file's `cases` array, identify each reviewed case
+by `id`. Add claim labels under `claims` with `group`, zero-based `index`,
+`support`, and `reason`. The claim group is `facts`, `synthesis`, or
+`contradictions`. Add `contradiction_handling` and `contradiction_reason` to
+the case when the contradiction judgment applies.
+
+Read the review report with the original labels and run evidence. The report
+shows coverage by language and by scenario. Missing labels stay `unscored`.
+Unresolved labels count separately and contribute no scored coverage.
+
+```sh
+python3 scripts/evaluation_review.py \
+  --evaluation RUN/evaluation.json --snapshot RUN/snapshot.json \
+  --cases CASES.json --manifest MANIFEST.json --labels LABELS.json \
+  --output RUN/review.json
+```
+
+Omit `--labels` to see how many judgments the run needs before a reviewer has
+entered any labels. The review tool checks file digests and claim references.
+It does not infer semantic scores from quote verification or invoke a model.
