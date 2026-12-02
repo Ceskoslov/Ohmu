@@ -18,7 +18,7 @@ jobs:
           mkdir "$RUNNER_TEMP/ohmu-evidence"
           {
             printf 'EVIDENCE_DIR=%s/ohmu-evidence\n' "$RUNNER_TEMP"
-            printf 'CARGO_TARGET_DIR=%s/ohmu-evidence-build\n' "$RUNNER_TEMP"
+            printf 'OHMU_BUILD_ROOT=%s/ohmu-evidence-build\n' "$RUNNER_TEMP"
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -62,17 +62,19 @@ jobs:
       - name: Verify baseline and current producer artifacts offline
         run: |
           for producer in ohmu-baseline ohmu; do
-            cargo +1.98.0 build --locked --offline -p ohmu-cli --manifest-path "$producer/Cargo.toml"
+            target_dir="$OHMU_BUILD_ROOT/$producer"
+            cargo +1.98.0 build --locked --offline -p ohmu-cli \
+              --manifest-path "$producer/Cargo.toml" --target-dir "$target_dir"
             python3 ohmu/scripts/check_ohmu_evidence.py \
               --fixture nausicaa/.github/scripts/check_ohmu_evidence.py \
-              --ohmu "$producer" --binary "$CARGO_TARGET_DIR/debug/ohmu" \
+              --ohmu "$producer" --binary "$target_dir/debug/ohmu" \
               --teto teto/.venv/bin/teto --output "$EVIDENCE_DIR/$producer"
           done
       - name: Verify the pinned baseline and independent review over loopback
         run: |
           python3 -m unittest discover -s ohmu/scripts -p 'test_evaluation_review.py'
           python3 ohmu/scripts/check_evaluation_baseline.py \
-            --binary "$CARGO_TARGET_DIR/debug/ohmu" --teto teto \
+            --binary "$OHMU_BUILD_ROOT/ohmu/debug/ohmu" --teto teto \
             --output "$EVIDENCE_DIR/knowledge-quality"
       - name: Archive evidence and score reports
         if: always()
