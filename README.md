@@ -82,7 +82,7 @@ python3 scripts/check_local_host.py --nausicaa ../Nausicaa --with-provider
 
 Run `cargo fetch --locked` first on a fresh checkout. The local override check creates a temporary consumer and changes neither Nausicaa nor this repository's lockfile.
 
-Licensed under either MIT or Apache-2.0, at your option.
+Ohmu is released under [the Unlicense](LICENSE).
 
 Review publication with `stage proposal.json`, `drafts`, `draft <digest>` and
 `diff <digest>`, then explicitly `apply <digest>`. Use `operations` and

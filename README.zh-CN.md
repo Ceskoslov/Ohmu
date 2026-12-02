@@ -82,7 +82,7 @@ python3 scripts/check_local_host.py --nausicaa ../Nausicaa --with-provider
 
 首次运行前先执行 `cargo fetch --locked`。本地覆盖检查只创建临时消费应用，不修改 Nausicaa 或本仓库锁文件。
 
-代码按 MIT 或 Apache-2.0 双许可证发布，使用者可任选其一。
+Ohmu 按 [Unlicense](LICENSE) 发布。
 
 草稿、发布、恢复和备份命令已实现。
 使用 `stage proposal.json`、`drafts`、`draft <digest>`、`diff <digest>` 审阅，

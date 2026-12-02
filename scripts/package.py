@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='ohmu-package-') as temporary:
     stage = Path(temporary) / name
     (stage / 'bin').mkdir(parents=True)
     shutil.copy2(binary, stage / 'bin/ohmu')
-    for filename in ['README.md', 'README.zh-CN.md', 'LICENSE-MIT', 'LICENSE-APACHE']:
+    for filename in ['README.md', 'README.zh-CN.md', 'LICENSE']:
         shutil.copy2(ROOT / filename, stage / filename)
     shutil.copytree(ROOT / 'docs', stage / 'docs')
     shutil.copytree(ROOT / 'crates', stage / 'crates')
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix='ohmu-package-') as temporary:
                           'bundled_source': bundled_source,
                           'source_archive': f"https://crates.io/api/v1/crates/{package['name']}/{package['version']}/download" if (package['source'] or '').startswith('registry+') else (package['repository'] or package['source'])})
     (stage / 'THIRD-PARTY.json').write_text(json.dumps(inventory, indent=2) + '\n', encoding='utf-8')
-    (stage / 'NOTICE').write_text('Ohmu is MIT OR Apache-2.0. Dependencies retain their own licenses.\n'
+    (stage / 'NOTICE').write_text('Ohmu is released under the Unlicense. Dependencies retain their own licenses.\n'
         'THIRD-PARTY.json includes all locked packages, conservatively including development/platform dependencies.\n'
         'License texts are in licenses/. Unmodified MPL-2.0 component sources are available from the listed source archives.\n'
         'When a published package omits standalone license files, its full source and existing notices are retained in sources/.\n'

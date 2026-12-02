@@ -37,7 +37,7 @@ See [ARCHITECTURE](ARCHITECTURE.md) for data and recovery semantics,
 | Parsing | pulldown-cmark; reqwest + dom_smoothie; pdf-extract | M1 |
 | Model execution | Nausicaa ModelAdapter and optional existing native reqwest provider on Tokio | M3 |
 
-Use Rust 2024, pinned Rust 1.98.0 and MIT OR Apache-2.0. Commit Cargo.lock.
+Use Rust 2024 and pinned Rust 1.98.0. Ohmu uses [the Unlicense](../LICENSE). Commit Cargo.lock.
 Declare heavyweight dependencies only when implementing their milestone. New
 crate versions must pass locked compilation, license review and stage fixtures;
 an online latest-version label is not compatibility evidence.
