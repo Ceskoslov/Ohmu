@@ -190,9 +190,9 @@ decisions.
 
 ## M5. Evidence for knowledge quality
 
-**Status: M5-A and M5-B pass locally. M5-C has a recorded live pilot. M5-D is
-qualified locally.** The hosted checks and release calibration remain open.
-Depends on M3 and M4.
+**Status: M5-A and M5-B pass locally and in hosted CI. M5-C has a recorded live
+pilot. M5-D is qualified locally for the named candidate.** Release calibration
+remains open. Depends on M3 and M4.
 
 Land an Ohmu-owned offline regression check (M5-A), then a held-out review
 protocol (M5-B), then an opt-in live baseline (M5-C). Candidate runtime
@@ -241,10 +241,10 @@ Use its pinned CLI for M5. A Teto verdict grants no publication authority.
   pinned producer fixture's wall time on the same runner before switching to
   the current producer. Fail if any case exceeds the evaluator's 150-second
   subprocess timeout.
-- [ ] Verify the first hosted run archives the synthetic source, snapshot ID,
+- [x] Inspect the hosted archive for the synthetic source, snapshot ID,
   journals, acceptance reports, score, and revision pins. The
-  [workflow](../.github/workflows/ohmu-evidence.yml) requests artifact upload
-  on both success and failure. See [local validation](VALIDATION.md#m5-a-offline-producer-evidence).
+  [hosted evidence run](https://github.com/Ceskoslov/Ohmu/actions/runs/46824235302)
+  passed both producer checks. See [validation](VALIDATION.md#m5-a-offline-producer-evidence).
 
 ### M5-B. Define held-out evidence and independent review
 
@@ -263,9 +263,9 @@ Use its pinned CLI for M5. A Teto verdict grants no publication authority.
   `ask` against a synthetic snapshot with both an exact quote that fails to
   support its claim and a correctly attributed contradiction. Verify that human
   review can distinguish them and that missing labels stay unscored.
-- [ ] Check the first hosted timing alongside M5-A on the same runner.
-  The workflow records both elapsed times and uses the existing 25-minute
-  job limit. The annotation check runs outside the query path.
+- [x] Check the hosted step timings for M5-A and M5-B on the same runner.
+  Both completed within the existing 25-minute job limit. The annotation
+  check runs outside the query path.
 
 ### M5-C. Record the first opt-in live baseline
 
@@ -303,16 +303,35 @@ Use its pinned CLI for M5. A Teto verdict grants no publication authority.
   workflow or maintenance requirement needs it. Run the full Rust and local-host
   checks in [VALIDATION](VALIDATION.md) before recording a new supported pin.
 
-### Work after M5
+## M6. Answer reliability and release evidence
 
-The first pilot recorded four answer-schema failures. Test a clearer claim
-schema before changing retrieval. Re-run the same cases to check whether the
-schema failures disappear and whether the answers then pass citation validation.
-Use these as diagnostic criteria. Test
-the original reference hardware if a release needs that performance claim. Revisit
-Teto Jobs only for a named asynchronous consumer. Consider Nausicaa restart
-continuation only for a workflow with durable budget state and explicit
-reconciliation. Current publication recovery stays in Ohmu.
+The first pilot found four answer-schema failures. The revised `ask` prompt
+spells out the common claim shape, exact citation fields, and an abstention
+response. The offline workflow passes with the existing output contract.
+
+- [ ] Run an approved, budgeted follow-up on the same snapshot and cases.
+  Compare schema failures, citation-verification failures, and abstention with
+  the pilot. Record model configuration, usage, cost, and deadlines. Keep the
+  retrieval settings fixed during the prompt comparison.
+- [ ] Review eligible claims for support and contradiction handling with the
+  M5 rubric. Report coverage by language and scenario. Use these results to
+  decide whether to change retrieval or the answer prompt next.
+- [ ] Reproduce warm and storage-cold lexical measurements on the M4 reference
+  hardware when a release requires that claim. Track lexical and model
+  latency separately.
+- [ ] Check the hosted native package and its checksum on a clean Linux
+  machine. Run `ohmu init` and `ohmu read` with the unpacked CLI and confirm the
+  archive includes the repository license and dependency notices.
+
+### When a dependency change is needed
+
+Ohmu can run the prompt comparison and human review with its current Nausicaa
+pin. Use the pinned Teto CLI to score saved evidence. Agree on a versioned gate
+export only after reviewed labels show enough coverage to calibrate a policy.
+Consider Teto Jobs for a named asynchronous consumer. Qualify a new Nausicaa
+pin when an Ohmu workflow or maintenance requirement needs it. Consider
+restart continuation when the host can restore its budget and reconcile prior
+effects. Ohmu retains ownership of publication recovery.
 
 ## Acceptance, rollout and maintenance
 

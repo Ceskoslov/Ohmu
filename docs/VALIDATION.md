@@ -256,8 +256,11 @@ It excludes compilation and the repeat scoring pass.
 
 Both producer checks passed locally with byte-identical rescoring. A missing
 binary preserved the fixture log and timing, and a deliberately changed rescore
-failed the check with both reports retained. Hosted execution and artifact upload
-remain unverified. The fixture provides no live model quality measurement.
+failed the check with both reports retained. The
+[hosted evidence run](https://github.com/Ceskoslov/Ohmu/actions/runs/46824235302)
+passed and archived both producer fixtures. The archive includes their
+revisions, synthetic source, snapshots, annotations, journals, acceptance
+reports, and scores. These are scripted responses.
 
 ## M5-B and M5-C evaluation checks
 
@@ -278,4 +281,5 @@ The loopback probe verifies that an insufficient budget is rejected before
 network work. It edits a page during the first case and checks that the next
 case fails before a provider request. The earlier journal and acceptance report
 remain available. The probe also rescored a completed run offline and verified
-byte-identical output. The hosted workflow is pending.
+byte-identical output. The hosted loopback and review step passed in the
+same job as the producer fixtures.
