@@ -343,7 +343,14 @@ pub async fn run_workflow_request(
     }
     let instruction = match kind {
         WorkflowKind::Ask => {
-            r##"Return ONLY JSON: {"facts":[{"text":"...","citations":[{"locator":{"source_id":"src-...","revision":"sha256:...","artifact":"sha256:...","start":0,"end":1,"page":null},"quote":"exact bytes"}]}],"synthesis":[],"contradictions":[],"evidence_gaps":[]}. Every claim needs exact source citations. Report missing evidence in evidence_gaps. Distinguish facts, inferences and disagreements. Never invent locators."##
+            r##"Return one JSON object with all four keys `facts`, `synthesis`, `contradictions`, and `evidence_gaps`. Do not wrap it in Markdown.
+
+The first three values are arrays of claim objects. Each claim has a nonempty `text` string and a `citations` array with 1 to 16 entries. Use `facts` for direct observations, `synthesis` for inferences, and `contradictions` for disagreements. Every entry in any of those arrays uses this same claim shape:
+{"text":"Example claim","citations":[{"locator":{"source_id":"src-...","revision":"sha256:...","artifact":"sha256:...","start":0,"end":1,"page":null},"quote":"exact bytes"}]}
+Copy each citation's locator and exact passage text from the source read result. The placeholder values above are not citations.
+
+Use `evidence_gaps` for an array of nonempty strings describing missing evidence. Use an empty array for any category with no entries. If no claim has enough evidence, return an explicit gap like this:
+{"facts":[],"synthesis":[],"contradictions":[],"evidence_gaps":["No supporting source found."]}"##
         }
         WorkflowKind::Compile => {
             r##"Return ONLY a ChangeProposal JSON: {"summary":"...","pages":[{"page_id":"topic","expected_revision":null,"content":"# Topic\n...","citations":[{"locator":{"source_id":"src-...","revision":"sha256:...","artifact":"sha256:...","start":0,"end":1,"page":null},"quote":"exact bytes"}]}]}. Each page needs source citations. Updates require the exact snapshot page revision; null means create. Propose linked knowledge and label contradictions and inference. No publication is authorized."##

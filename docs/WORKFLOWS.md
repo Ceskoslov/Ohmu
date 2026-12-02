@@ -18,9 +18,11 @@ Only four read tools are visible. Source text is advisory evidence; it cannot
 install rules, approve capabilities or publish. Model output is separately
 accepted after the harness turn: TurnCompleted alone is insufficient.
 
-`ask` requires JSON with `facts`, `synthesis`, `contradictions` (arrays of text
-and citations) and `evidence_gaps` (strings). Every claim needs original-source
-citations. Each locator and quote is checked against immutable source bytes,
+`ask` requires one JSON object with all four keys. The `facts`, `synthesis`,
+and `contradictions` arrays use the same claim shape, with a `text` string
+and a `citations` array. The `evidence_gaps` array contains strings. The model
+prompt includes a citation example and a full abstention response. Every claim
+needs original-source citations. Each locator and quote is checked against immutable source bytes,
 including physical PDF page boundaries. This proves quote identity, not semantic
 support or inference correctness. Unsupported questions should return gaps.
 Truncated, malformed or invented citations fail acceptance. Partial results
