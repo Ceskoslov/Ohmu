@@ -162,8 +162,14 @@ persistence before the next model request.
 
 The local pinned test command took 10.71 seconds. The candidate probe command
 took 7.15 seconds with an existing build cache. These are one-run diagnostics
-from separate Cargo target directories. Hosted checkout, dependency setup, and
-workflow duration remain unverified. `a2ab5b3` is the release pin.
+from separate Cargo target directories.
+
+On 2026-12-17, Ohmu `ad3c3a52ea46454fe8a24f6f793816fa1b3435a6` passed the
+hosted Ubuntu 24.04 candidate workflow with Rust 1.98.0 and the same Nausicaa
+candidate `ba6ead8`. The full job took 2 minutes 23 seconds against a 20-minute
+limit, including checkout, dependency setup, and the workspace probe.
+The locked release pin is `a2ab5b3`.
+[Hosted candidate job](https://github.com/Ceskoslov/Ohmu/actions/runs/49950543295/job/153961050401).
 
 ## Tool and host extensions
 

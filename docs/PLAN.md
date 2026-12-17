@@ -191,8 +191,8 @@ decisions.
 ## M5. Evidence for knowledge quality
 
 **Status: M5-A and M5-B pass locally and in hosted CI. M5-C has a recorded live
-pilot. M5-D is qualified locally for the named candidate.** Release calibration
-remains open. Depends on M3 and M4.
+pilot. M5-D passed local qualification and hosted CI for the named candidate.**
+Release calibration remains open. Depends on M3 and M4.
 
 Land an Ohmu-owned offline regression check (M5-A), then a held-out review
 protocol (M5-B), then an opt-in live baseline (M5-C). Candidate runtime
@@ -298,7 +298,8 @@ Use its pinned CLI for M5. A Teto verdict grants no publication authority.
   bytes. Interrupt an approved publication, reconcile it by Ohmu operation ID,
   and verify that restart never repeats an uncertain write. Record revisions
   and toolchain beside the results. [Local qualification](NAUSICAA.md#m5-d-qualification).
-- [ ] Confirm the candidate completes within the hosted 20-minute CI job.
+- [x] Confirm the candidate completes within the hosted 20-minute CI job.
+  [Hosted qualification](NAUSICAA.md#m5-d-qualification).
 - [ ] Propose a separate manifest and lockfile update only when a named Ohmu
   workflow or maintenance requirement needs it. Run the full Rust and local-host
   checks in [VALIDATION](VALIDATION.md) before recording a new supported pin.
