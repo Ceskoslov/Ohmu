@@ -319,9 +319,10 @@ response. The offline workflow passes with the existing output contract.
 - [ ] Reproduce warm and storage-cold lexical measurements on the M4 reference
   hardware when a release requires that claim. Track lexical and model
   latency separately.
-- [ ] Check the hosted native package and its checksum on a clean Linux
-  machine. Run `ohmu init` and `ohmu read` with the unpacked CLI and confirm the
+- [x] Verify the hosted native package and its checksum in a clean Ubuntu
+  userspace. Run `ohmu init` and `ohmu read` with the unpacked CLI and confirm the
   archive includes the repository license and dependency notices.
+  [Hosted package validation](VALIDATION.md#hosted-linux-package-validation).
 
 ### When a dependency change is needed
 

@@ -219,6 +219,28 @@ Current hosted packaging results are published in the
 [CI workflow](https://github.com/Ceskoslov/Ohmu/actions/workflows/ci.yml); do not
 interpret the workflow configuration alone as a completed run.
 
+### Hosted Linux package validation
+
+The Ubuntu packaging job built Ohmu 0.1.0 at
+`baa9218fa0fafb8f4bd59bd8c2d4a48a687b577f`. Artifact `15577886095` contains
+`ohmu-0.1.0-x86_64-unknown-linux-gnu.tar.gz` and its SHA-256 sidecar.
+The downloaded ZIP matched the GitHub artifact digest, and
+`sha256sum --check` reported that the tarball matched its sidecar.
+The tarball's SHA-256 was
+`721b46868b15a2a924e8075eaa789a93cf31b06c206b588e4a816485ac662ead`.
+[Hosted packaging run](https://github.com/Ceskoslov/Ohmu/actions/runs/46824813698).
+
+The unpacked CLI reported `ohmu 0.1.0`, initialized a new wiki, and read its
+`welcome` page in an isolated Ubuntu Base 24.04.4 LTS amd64 userspace with
+glibc 2.39. The run used a WSL2 host kernel, disabled networking, and used
+only the downloaded artifact and fresh root filesystem. `BUILD.json`
+recorded the expected revision, Rust 1.98.0, and `dirty: false`.
+
+The packaged `LICENSE` and `Cargo.lock` matched the build revision byte for
+byte. The root `NOTICE` was present, and `THIRD-PARTY.json` covered all 367
+locked dependencies. The archive contained each referenced license or notice
+file for 344 dependencies and the referenced source bundle for the other 23.
+
 ## M5-A offline producer evidence
 
 The [Ohmu evidence workflow](../.github/workflows/ohmu-evidence.yml) runs on pushes
