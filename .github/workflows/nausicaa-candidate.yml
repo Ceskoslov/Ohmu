@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      NAUSICAA_SHA: ${{ inputs.nausicaa_sha || '646fa3970ee4cb17b5815aea1fa85b78b9a5acc5' }}
+      NAUSICAA_SHA: ${{ inputs.nausicaa_sha || 'ba6ead800f709514f09ee7bee9701e42fe0d097a' }}
     steps:
       - name: Validate candidate ref
         run: |
