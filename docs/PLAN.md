@@ -306,34 +306,53 @@ Use its pinned CLI for M5. A Teto verdict grants no publication authority.
 
 ## M6. Answer reliability and release evidence
 
-The first pilot found four answer-schema failures. The revised `ask` prompt
-spells out the common claim shape, exact citation fields, and an abstention
-response. The offline workflow passes with the existing output contract.
+The eight-case DeepSeek pilot found four schema failures, two invalid exact
+quotes, and two local input-budget rejections. The revised prompt spells out
+claim shape, citation fields, and abstention, and the loopback workflow passes
+with the existing output contract. Hosted candidate qualification and the
+independent Linux package check are complete.
+[Live pilot](results/README.md#deepseek-knowledge-pilot) ·
+[Linux package validation](VALIDATION.md#hosted-linux-package-validation).
 
-- [ ] Run an approved, budgeted follow-up on the same snapshot and cases.
-  Compare schema failures, citation-verification failures, and abstention with
-  the pilot. Record model configuration, usage, cost, and deadlines. Keep the
-  retrieval settings fixed during the prompt comparison.
-- [ ] Review eligible claims for support and contradiction handling with the
-  M5 rubric. Report coverage by language and scenario. Use these results to
-  decide whether to change retrieval or the answer prompt next.
-- [ ] Reproduce warm and storage-cold lexical measurements on the M4 reference
-  hardware when a release requires that claim. Track lexical and model
-  latency separately.
-- [x] Verify the hosted native package and its checksum in a clean Ubuntu
-  userspace. Run `ohmu init` and `ohmu read` with the unpacked CLI and confirm the
-  archive includes the repository license and dependency notices.
-  [Hosted package validation](VALIDATION.md#hosted-linux-package-validation).
+### M6-A. Rehearse the follow-up offline
 
-### When a dependency change is needed
+Prepare a comparison using the original case IDs, snapshot, annotations, and
+retrieval configuration. Replay saved or synthetic evidence through the
+existing scoring and review paths. Verify that schema failures, invalid
+citations, input-budget rejections, and abstentions have distinct counts,
+with denominators by language and scenario. Retain the configuration and
+check that cases without eligible claims remain unscored for human review.
+Use this rehearsal to verify the comparison procedure before a provider run.
 
-Ohmu can run the prompt comparison and human review with its current Nausicaa
-pin. Use the pinned Teto CLI to score saved evidence. Agree on a versioned gate
-export only after reviewed labels show enough coverage to calibrate a policy.
-Consider Teto Jobs for a named asynchronous consumer. Qualify a new Nausicaa
-pin when an Ohmu workflow or maintenance requirement needs it. Consider
-restart continuation when the host can restore its budget and reconcile prior
-effects. Ohmu retains ownership of publication recovery.
+### M6-B. Re-run the eight cases with an approved budget
+
+Run the revised prompt on the same snapshot and cases with fixed retrieval
+settings. Record the provider deployment, counter revision, request limit,
+cost ceiling, usage, and deadline outcomes. Compare the per-case outcome and
+slice counts with the pilot. If the original provider deployment cannot be
+reproduced, describe the run as a new baseline and record the differences.
+
+### M6-C. Review accepted claims and decide on a gate
+
+Use the M5 rubric to review support and contradiction handling, retain label
+provenance, and report coverage by language and scenario. Use those results to
+choose the next prompt or retrieval change. Keep semantic metrics observational
+until enough reviewed evidence supports calibration. If a release decision
+needs a gate, agree on a versioned export with Teto and verify that its reports
+preserve annotations, coverage, and verdicts.
+
+### Release and integration work when needed
+
+| Trigger | Acceptance |
+| --- | --- |
+| A release needs the M4 lexical latency claim | Repeat warm and storage-cold trials on the reference hardware. Record the corpus and environment, and report lexical latency and model latency separately. |
+| An Ohmu workflow or maintenance requirement needs a Nausicaa update | Qualify the named candidate with the current release as baseline. Preserve the prior journals and publication reconciliation. Update the manifest and lockfile in a separate change after the checks pass. |
+| A named evaluation consumer needs asynchronous delivery | Verify idempotent submission and authorized artifact retrieval before adopting Teto Jobs. The pinned Teto CLI remains sufficient for local rescoring. |
+
+Ohmu owns publication recovery and the underlying review evidence. Nausicaa owns
+the runtime journal and tool authority. Teto owns calibration and evaluation
+policy. [Nausicaa roadmap](https://github.com/Ceskoslov/Nausicaa/blob/main/ROADMAP.md) ·
+[Teto roadmap](https://github.com/Ceskoslov/Teto/blob/master/ROADMAP.md).
 
 ## Acceptance, rollout and maintenance
 
