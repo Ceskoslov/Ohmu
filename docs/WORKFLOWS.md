@@ -3,7 +3,7 @@
 M3 application composition is implemented in `ohmu_nausicaa::workflow` and the
 CLI `ask` / `compile` commands. It reuses Nausicaa AgentRuntime, ModelAdapter,
 policy projection, cancellation and JsonlEventStore. No second agent loop or
-provider client exists in the engine. Live quality remains unmeasured.
+provider client exists in the engine. See the [live pilot](results/README.md#deepseek-knowledge-pilot).
 
 ## Query consistency and authority
 
@@ -25,6 +25,16 @@ prompt includes a citation example and a full abstention response. Every claim
 needs original-source citations. Each locator and quote is checked against immutable source bytes,
 including physical PDF page boundaries. This proves quote identity, not semantic
 support or inference correctness. Unsupported questions should return gaps.
+For `ask`, a model may cite a successful `ohmu_read_source` call by its
+`call_id` string in the citations array. Each ID must uniquely identify a
+receipt in this turn with a passage of at most 4096 bytes. Ohmu resolves the
+entire passage before validation. Explicit locator/quote objects remain
+supported. Accepted responses and downstream scores always use the expanded
+objects. Search, page and failed receipts cannot supply references.
+
+The model sees search previews of up to 96 Unicode characters plus an ellipsis,
+with source metadata reduced to the identifiers needed for navigation. Ranking,
+candidate count, exact source reads and persisted tool evidence are unchanged.
 Truncated, malformed or invented citations fail acceptance. Partial results
 include collected tool evidence, usage, elapsed time and an explicit reason.
 

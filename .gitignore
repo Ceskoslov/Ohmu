@@ -3,3 +3,4 @@
 /.local/
 /scripts/__pycache__/
 *.tmp
+/.env

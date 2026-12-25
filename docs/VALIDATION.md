@@ -305,3 +305,14 @@ case fails before a provider request. The earlier journal and acceptance report
 remain available. The probe also rescored a completed run offline and verified
 byte-identical output. The hosted loopback and review step passed in the
 same job as the producer fixtures.
+
+## M6 answer references and context
+
+The locked workspace checks and local-host probe passed with the compact
+`ask` contract. The pinned producer fixture retained byte-identical rescoring.
+Replaying the two previously over-budget tool sequences against the original
+snapshot via loopback yielded final request counts of 6,525 and 5,434 tokens
+(previously 7,736 and 7,327) under the 6,656 input ceiling. The Flash 1017
+and 1214 counters agreed on these requests, including the 256-token margin.
+The scripted terminal reply tests dispatch only. A live model may select
+different tools and still exhaust its budget.

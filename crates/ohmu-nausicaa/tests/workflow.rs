@@ -348,3 +348,62 @@ async fn cancellation_interrupts_an_inflight_legacy_model_and_persists_a_partial
             .contains("turn_cancelled")
     );
 }
+
+#[tokio::test]
+async fn only_current_successful_source_reads_expand_to_verified_citations() {
+    let temp = tempdir().unwrap();
+    let wiki = Arc::new(Wiki::init(temp.path().join("wiki"), "test").unwrap());
+    let expected = citation(&wiki, &temp.path().join("source.md"));
+    let read = ToolCall::new(
+        "ohmu_read_source",
+        json!({
+            "source_id":expected.locator.source_id, "revision":expected.locator.revision,
+            "artifact":expected.locator.artifact, "limit":4096
+        }),
+    );
+    let search = ToolCall::new(
+        "ohmu_search",
+        json!({"query":"measured","collection":"sources"}),
+    );
+    let mut failed = read.clone();
+    failed.arguments["offset"] = json!(999999);
+    for (i, (tool, id)) in [
+        (read.clone(), read.id.clone()),
+        (search.clone(), search.id.clone()),
+        (search, read.id.clone()),
+        (failed, read.id.clone()),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut response = answer(expected.clone());
+        response["facts"][0]["citations"] = json!([id]);
+        let report = run_workflow(
+            wiki.clone(),
+            script(vec![
+                ModelResponse::tool_calls(vec![tool]),
+                ModelResponse::text(response.to_string()),
+            ]),
+            WorkflowKind::Ask,
+            "What was measured?",
+            &temp.path().join(format!("ref-{i}.jsonl")),
+            WorkflowBudget::default(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        if i == 0 {
+            assert!(report.accepted, "{:?}", report.reason);
+            assert_eq!(
+                report.answer.unwrap().facts[0].citations,
+                vec![expected.clone()]
+            );
+        } else {
+            assert!(!report.accepted);
+            assert_eq!(
+                report.reason.as_deref(),
+                Some("invalid source read reference")
+            );
+        }
+    }
+}

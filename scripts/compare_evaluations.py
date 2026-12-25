@@ -12,7 +12,7 @@ from evaluate import CLAIM_GROUPS, TETO_REVISION, pinned_scorer, summarize, writ
 from evaluation_review import require, review_evaluation
 
 OUTCOMES = ("answered", "abstained", "answer_schema", "citation_span_mismatch",
-            "input_budget", "other_rejection")
+            "input_budget", "invalid_read_reference", "other_rejection")
 INPUTS = ("snapshot_id", "snapshot_sha256", "cases_sha256", "manifest_sha256")
 PINS = ("suite_id", *INPUTS,
         "teto_revision", "token_counter_sha256")
@@ -26,7 +26,9 @@ def outcome(result):
         return "input_budget"
     if reason.startswith("source/catalog error: citation quote does not match"):
         return "citation_span_mismatch"
-    if reason.startswith(("invalid type:", "missing field ", "unknown field ", "duplicate field ",
+    if reason == "invalid source read reference":
+        return "invalid_read_reference"
+    if reason.startswith(("answer schema:", "invalid type:", "missing field ", "unknown field ", "duplicate field ",
                           "expected ", "EOF while parsing", "each claim requires ",
                           "answer must contain ", "invalid evidence gap")):
         return "answer_schema"

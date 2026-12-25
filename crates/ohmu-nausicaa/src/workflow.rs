@@ -5,7 +5,7 @@ use ohmu_engine::{FrozenWiki, Wiki};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     path::Path,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -68,7 +68,119 @@ pub struct WorkflowReport {
     pub elapsed_ms: u128,
 }
 
+// The persisted answer always contains explicit locators, even when the model
+// references a source read by its tool call ID.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ModelCitation {
+    Read(String),
+    Explicit(EvidenceCitation),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModelClaim {
+    text: String,
+    citations: Vec<ModelCitation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModelAnswer {
+    facts: Vec<ModelClaim>,
+    synthesis: Vec<ModelClaim>,
+    contradictions: Vec<ModelClaim>,
+    evidence_gaps: Vec<String>,
+}
+
+fn resolve_answer(
+    content: &str,
+    reads: &BTreeMap<String, Option<EvidenceCitation>>,
+) -> Result<CitedAnswer, String> {
+    let answer: ModelAnswer =
+        serde_json::from_str(content).map_err(|e| format!("answer schema: {e}"))?;
+    if answer.facts.len() + answer.synthesis.len() + answer.contradictions.len() > 100 {
+        return Err("answer must contain bounded claims or explicit evidence gaps".into());
+    }
+    let resolve = |claim: ModelClaim| -> Result<CitedClaim, String> {
+        if claim.citations.len() > 16 {
+            return Err("each claim requires text and 1..16 citations".into());
+        }
+        let citations = claim
+            .citations
+            .into_iter()
+            .map(|citation| match citation {
+                ModelCitation::Explicit(c) => Ok(c),
+                ModelCitation::Read(id) => reads
+                    .get(&id)
+                    .and_then(Option::as_ref)
+                    .cloned()
+                    .ok_or_else(|| "invalid source read reference".to_string()),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(CitedClaim {
+            text: claim.text,
+            citations,
+        })
+    };
+    Ok(CitedAnswer {
+        facts: answer
+            .facts
+            .into_iter()
+            .map(resolve)
+            .collect::<Result<_, _>>()?,
+        synthesis: answer
+            .synthesis
+            .into_iter()
+            .map(resolve)
+            .collect::<Result<_, _>>()?,
+        contradictions: answer
+            .contradictions
+            .into_iter()
+            .map(resolve)
+            .collect::<Result<_, _>>()?,
+        evidence_gaps: answer.evidence_gaps,
+    })
+}
+
+// Project only the request copy. Full receipts, prepared action hashes and
+// acceptance evidence stay intact in the host journal and report.
+fn compact_search_context(request: &mut ModelRequest) {
+    for message in &mut request.context.messages {
+        let TranscriptMessage::Tool { receipt } = message else {
+            continue;
+        };
+        if receipt.tool_name != "ohmu_search" || receipt.status != ReceiptStatus::Succeeded {
+            continue;
+        }
+        let Some(hits) = receipt
+            .output
+            .as_mut()
+            .and_then(|o| o.get_mut("hits"))
+            .and_then(Value::as_array_mut)
+        else {
+            continue;
+        };
+        for hit in hits {
+            let Some(hit) = hit.as_object_mut() else {
+                continue;
+            };
+            if let Some(source) = hit.get_mut("source").and_then(Value::as_object_mut) {
+                source
+                    .retain(|key, _| matches!(key.as_str(), "source_id" | "revision" | "artifact"));
+                hit.remove("revision");
+            }
+            if let Some(excerpt) = hit.get("excerpt").and_then(Value::as_str)
+                && let Some((end, _)) = excerpt.char_indices().nth(96)
+            {
+                hit["excerpt"] = json!(format!("{}…", &excerpt[..end]));
+            }
+        }
+    }
+}
+
 struct DeadlineModel {
+    ask: bool,
     inner: Arc<dyn ModelAdapter>,
     expires: Instant,
 }
@@ -78,10 +190,13 @@ impl ModelAdapter for DeadlineModel {
     }
     fn complete_controlled<'a>(
         &'a self,
-        r: ModelRequest,
+        mut r: ModelRequest,
         c: ModelControl,
     ) -> BoxFuture<'a, Result<ModelResponse, ModelError>> {
         Box::pin(async move {
+            if self.ask {
+                compact_search_context(&mut r);
+            }
             let remaining = self.expires.saturating_duration_since(Instant::now());
             if remaining.is_zero() || c.cancellation.is_cancelled() {
                 c.cancellation.cancel();
@@ -214,18 +329,11 @@ fn validate_answer(view: &FrozenWiki, answer: &CitedAnswer) -> Result<(), String
         .chain(&answer.synthesis)
         .chain(&answer.contradictions)
         .collect::<Vec<_>>();
-    if claims.len() > 100
-        || answer.evidence_gaps.len() > 100
-        || (claims.is_empty() && answer.evidence_gaps.is_empty())
-    {
+    if answer.evidence_gaps.len() > 100 || (claims.is_empty() && answer.evidence_gaps.is_empty()) {
         return Err("answer must contain bounded claims or explicit evidence gaps".into());
     }
     for claim in claims {
-        if claim.text.trim().is_empty()
-            || claim.text.len() > 16384
-            || claim.citations.is_empty()
-            || claim.citations.len() > 16
-        {
+        if claim.text.trim().is_empty() || claim.text.len() > 16384 || claim.citations.is_empty() {
             return Err("each claim requires text and 1..16 citations".into());
         }
         for citation in &claim.citations {
@@ -343,13 +451,11 @@ pub async fn run_workflow_request(
     }
     let instruction = match kind {
         WorkflowKind::Ask => {
-            r##"Return one JSON object with all four keys `facts`, `synthesis`, `contradictions`, and `evidence_gaps`. Do not wrap it in Markdown.
-
-The first three values are arrays of claim objects. Each claim has a nonempty `text` string and a `citations` array with 1 to 16 entries. Use `facts` for direct observations, `synthesis` for inferences, and `contradictions` for disagreements. Every entry in any of those arrays uses this same claim shape:
-{"text":"Example claim","citations":[{"locator":{"source_id":"src-...","revision":"sha256:...","artifact":"sha256:...","start":0,"end":1,"page":null},"quote":"exact bytes"}]}
-Copy each citation's locator and exact passage text from the source read result. The placeholder values above are not citations.
-
-Use `evidence_gaps` for an array of nonempty strings describing missing evidence. Use an empty array for any category with no entries. If no claim has enough evidence, return an explicit gap like this:
+            r##"Search collection sources with short keywords. Read relevant spans with ohmu_read_source (offset=start, limit at most 4096 bytes, preferably 512). Search excerpts are previews. Stop when the evidence suffices.
+Return only one JSON object, no Markdown. Include all four arrays:
+{"facts":[{"text":"Example observation","citations":["call_id_from_read"]}],"synthesis":[],"contradictions":[],"evidence_gaps":[]}
+Every fact, inference (synthesis) and disagreement (contradictions) must be an object with nonempty text and 1 to 16 citations. Copy the call_id of each successful ohmu_read_source receipt as a string. Each reference cites its entire passage. Attribute conflicting values to their respective sources and cite both. Never put plain strings in these three arrays.
+Only evidence_gaps contains nonempty strings. Leave unused arrays empty. When evidence is insufficient for any claim, return:
 {"facts":[],"synthesis":[],"contradictions":[],"evidence_gaps":["No supporting source found."]}"##
         }
         WorkflowKind::Compile => {
@@ -360,6 +466,7 @@ Use `evidence_gaps` for an array of nonempty strings describing missing evidence
     let runtime = AgentRuntime::new(
         Arc::new(DeadlineModel {
             inner: model,
+            ask: kind == WorkflowKind::Ask,
             expires,
         }),
         events.clone(),
@@ -391,6 +498,7 @@ Use `evidence_gaps` for an array of nonempty strings describing missing evidence
         elapsed_ms: 0,
     };
     let mut uncertain = false;
+    let mut reads = BTreeMap::new();
     for event in history {
         match event.event {
             RuntimeEvent::AssistantMessage { usage, .. } => {
@@ -402,6 +510,27 @@ Use `evidence_gaps` for an array of nonempty strings describing missing evidence
                     .saturating_add(usage.output_tokens);
             }
             RuntimeEvent::ToolReceiptRecorded { receipt } => {
+                if kind == WorkflowKind::Ask {
+                    let citation = receipt
+                        .output
+                        .as_ref()
+                        .filter(|_| {
+                            receipt.status == ReceiptStatus::Succeeded
+                                && receipt.tool_name == "ohmu_read_source"
+                        })
+                        .and_then(|output| {
+                            serde_json::from_value::<ohmu_core::SourcePassage>(output.clone()).ok()
+                        })
+                        .filter(|p| p.content.len() <= 4096)
+                        .map(|p| EvidenceCitation {
+                            locator: p.locator,
+                            quote: p.content,
+                        });
+                    reads
+                        .entry(receipt.call_id.to_string())
+                        .and_modify(|c| *c = None)
+                        .or_insert(citation);
+                }
                 if receipt.status == ReceiptStatus::Unknown {
                     uncertain = true;
                 }
@@ -424,8 +553,7 @@ Use `evidence_gaps` for an array of nonempty strings describing missing evidence
         }
         match kind {
             WorkflowKind::Ask => {
-                let answer: CitedAnswer =
-                    serde_json::from_str(&outcome.content).map_err(|e| e.to_string())?;
+                let answer = resolve_answer(&outcome.content, &reads)?;
                 validate_answer(&view, &answer)?;
                 report.partial = !answer.evidence_gaps.is_empty();
                 report.answer = Some(answer);
