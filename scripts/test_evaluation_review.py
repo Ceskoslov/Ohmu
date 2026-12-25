@@ -42,6 +42,17 @@ class ComparisonTests(unittest.TestCase):
         ]:
             self.assertEqual(outcome(dict(accepted=False, abstained=True, reason=reason)), expected)
 
+    def test_new_baseline_still_requires_identical_evidence(self):
+        run = {**dict.fromkeys(PINS, "original"), "model_deployment": "v1"}
+        before = {"run": run, "settings": {}, "outcomes": {}}
+        after = {**before, "run": {**run, "model_deployment": "v2", "token_counter_sha256": "changed"}}
+        with self.assertRaisesRegex(ValueError, "pins differ"):
+            compare(before, after)
+        self.assertTrue(compare(before, after, new_baseline=True)["new_baseline"])
+        after["run"]["snapshot_id"] = "changed"
+        with self.assertRaisesRegex(ValueError, "pins differ"):
+            compare(before, after, new_baseline=True)
+
     def test_changed_comparison_inputs(self):
         run = dict.fromkeys(PINS, "original")
         before = {"run": run, "settings": {}, "outcomes": {}}
@@ -173,6 +184,8 @@ class EvaluationReviewTests(unittest.TestCase):
         self.assertEqual(report["cases"][0]["claims"][0]["support"], "unsupported")
         self.assertEqual(report["cases"][1]["contradiction_handling"], "correct")
         self.assertEqual(overall["answer_support"]["eligible"], 2)
+        self.assertEqual(overall["answer_support"]["positive_rate"], 0.5)
+        self.assertEqual(overall["contradiction_handling"]["positive_rate"], 1)
         self.assertEqual(overall["answer_support"]["counts"]["unsupported"], 1)
         self.assertEqual(overall["contradiction_handling"]["counts"]["correct"], 1)
         self.assertIsNone(report["summary"]["by_language"]["zh"]["answer_support"]["coverage"])
@@ -189,6 +202,7 @@ class EvaluationReviewTests(unittest.TestCase):
         self.assertEqual(support["counts"]["unresolved"], 1)
         self.assertEqual(support["counts"]["unscored"], 1)
         self.assertEqual(support["scored"], 0)
+        self.assertIsNone(support["positive_rate"])
 
     def test_expected_versions_must_be_present_and_stale_versions_absent(self):
         self.assertIs(validate_manifest(self.manifest, self.cases_bytes, self.snapshot), self.manifest)

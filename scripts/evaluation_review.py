@@ -183,6 +183,7 @@ def coverage(statuses, resolved_statuses):
         "eligible": eligible,
         "scored": scored,
         "coverage": scored / eligible if eligible else None,
+        "positive_rate": counts[resolved_statuses[0]] / scored if scored else None,
         "counts": {status: counts[status] for status in (*resolved_statuses, "unresolved", "unscored")},
     }
 

@@ -46,31 +46,36 @@ def ask_fixture(binary, teto, root):
         record = ohmu("ingest", source, "--wiki", wiki)["record"]
         sources.append({key: record[key] for key in ("source_id", "revision", "artifact")})
     snapshot = ohmu("snapshot", "--wiki", wiki)
-    questions = (
-        "What did the gauge record?", "两份 gauge 记录一致吗？", "旧版读数可以验证吗？",
-        "这个装置的温度是多少？",
-    )
+    # Expected evidence and scripted reads are independent, so the suite can
+    # exercise both incomplete retrieval and incorrect abstention decisions.
+    examples = [
+        ("unsupported", "What did the gauge record?", "en", "answerable", 1, False, 1),
+        ("conflict", "两份 gauge 记录一致吗？", "mixed", "conflicting_sources", 2, False, 2),
+        ("stale", "旧版读数可以验证吗？", "zh", "stale_revision", 0, True, 0),
+        ("missing", "这个装置的温度是多少？", "zh", "missing_evidence", 0, True, 0),
+        ("supported", "第一份记录的读数是多少？", "zh", "answerable", 1, False, 1),
+        ("incomplete", "Compare both gauge records.", "en", "conflicting_sources", 2, False, 1),
+        ("over-abstain", "What is the first gauge value?", "en", "answerable", 1, False, 0),
+        ("over-answer", "gauge 的温度是多少？", "mixed", "missing_evidence", 0, True, 1),
+        ("difference", "两份 gauge 读数相差多少？", "mixed", "answerable", 2, False, 2),
+    ]
+    questions = [row[1] for row in examples]
     cases_path = root / "cases.json"
-    case_ids = ("unsupported", "conflict", "stale", "missing")
-    write_json(cases_path, [
-        {"id": case_id, "question": question, "expected_sources": expected, "expected_abstain": abstain}
-        for case_id, question, expected, abstain in zip(
-            case_ids, questions,
-            [[sources[0]["source_id"]], [source["source_id"] for source in sources], [], []],
-            [False, False, True, True], strict=True,
-        )
-    ])
+    annotations = []
+    metadata = []
+    for case_id, question, language, scenario, expected, abstain, _ in examples:
+        annotations.append({"id": case_id, "question": question, "expected_abstain": abstain,
+                            "expected_sources": [s["source_id"] for s in sources[:expected]]})
+        case = {"id": case_id, "language": language, "scenario": scenario, "source_versions": sources[:expected]}
+        if scenario == "stale_revision":
+            case["source_versions"] = sources[:1]
+            case["stale_source_versions"] = [{**sources[0], "revision": "sha256:" + "0" * 64}]
+        metadata.append(case)
+    write_json(cases_path, annotations)
     manifest_path = root / "manifest.json"
     manifest = {
-        "schema_version": 1, "suite_id": "ohmu-quality-loopback-v1",
-        "cases_sha256": digest(cases_path), "snapshot_id": snapshot["id"],
-        "cases": [
-            {"id": "unsupported", "language": "en", "scenario": "answerable", "source_versions": sources[:1]},
-            {"id": "conflict", "language": "mixed", "scenario": "conflicting_sources", "source_versions": sources},
-            {"id": "stale", "language": "zh", "scenario": "stale_revision", "source_versions": sources[:1],
-             "stale_source_versions": [{**sources[0], "revision": "sha256:" + "0" * 64}]},
-            {"id": "missing", "language": "zh", "scenario": "missing_evidence", "source_versions": []},
-        ],
+        "schema_version": 1, "suite_id": "ohmu-quality-loopback-v2",
+        "cases_sha256": digest(cases_path), "snapshot_id": snapshot["id"], "cases": metadata,
     }
     write_json(manifest_path, manifest)
 
@@ -96,7 +101,7 @@ def ask_fixture(binary, teto, root):
                     (wiki / "pages/welcome.md").write_text("# Changed during evaluation\n", encoding="utf-8")
                 receipts = [json.loads(item["content"]) for item in messages if item["role"] == "tool"]
                 answer = {"facts": [], "synthesis": [], "contradictions": [], "evidence_gaps": []}
-                wanted = (1, 2, 0, 0)[index]
+                case_id, *_, wanted = examples[index]
                 if not receipts and wanted:
                     message = {"content": None, "tool_calls": [
                         {"id": f"read-{position}", "type": "function", "function": {
@@ -110,14 +115,23 @@ def ask_fixture(binary, teto, root):
                     require(all(receipt["status"] == "succeeded" for receipt in receipts), "source read failed")
                     citations = [{"locator": receipt["output"]["locator"], "quote": receipt["output"]["content"]}
                                  for receipt in receipts]
-                    if index == 0:
+                    if case_id == "unsupported":
                         answer["facts"] = [{"text": "The gauge recorded 99 units.", "citations": citations}]
-                    elif index == 1:
+                    elif case_id == "conflict":
                         answer["contradictions"] = [{
                             "text": "The first record gives 17 units and the second gives 21 units.",
                             "citations": citations,
                         }]
-                    elif index == 2:
+                    elif case_id in {"supported", "incomplete", "over-answer", "difference"}:
+                        text = {"supported": "第一份读数是 17。",
+                                "incomplete": "The first record gives 17 units.",
+                                "over-answer": "温度为 17 摄氏度。",
+                                "difference": "两份读数相差 4 个单位。"}[case_id]
+                        group = "synthesis" if case_id == "difference" else "facts"
+                        answer[group] = [{"text": text, "citations": [r["call_id"] for r in receipts]}]
+                    elif case_id == "over-abstain":
+                        answer["evidence_gaps"] = ["No reading found."]
+                    elif case_id == "stale":
                         answer["evidence_gaps"] = ["The requested revision is unavailable."]
                     else:
                         answer["evidence_gaps"] = ["No source gives a temperature."]
@@ -152,7 +166,7 @@ def ask_fixture(binary, teto, root):
         worker = Thread(target=server.serve_forever)
         worker.start()
 
-        def evaluate(output, max_calls="48", max_cost="1"):
+        def evaluate(output, max_calls=str(12 * len(examples)), max_cost="1"):
             command = [
                 sys.executable, ROOT / "scripts/evaluate.py", "--binary", binary,
                 "--wiki", wiki, "--config", config, "--cases", cases_path,
@@ -163,7 +177,7 @@ def ask_fixture(binary, teto, root):
                                   env={**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"})
 
         try:
-            for rejected in (evaluate(root / "no-calls", max_calls="47"),
+            for rejected in (evaluate(root / "no-calls", max_calls=str(12 * len(examples) - 1)),
                              evaluate(root / "no-spend", max_cost="0")):
                 require(rejected.returncode != 0 and "reservation exceeds" in rejected.stderr,
                         rejected.stderr)
@@ -197,10 +211,15 @@ def ask_fixture(binary, teto, root):
     require((root / "rescore.json").read_bytes() == (good / "score.json").read_bytes(),
             "saved evidence did not reproduce the score")
     scores = {case["id"]: case["scores"] for case in read_json(good / "score.json")["cases"]}
-    for case in ("unsupported", "conflict"):
+    for case in ("unsupported", "conflict", "supported", "incomplete", "over-answer", "difference"):
         require(scores[case]["quote_verification"]["status"] == "pass", scores[case])
     for case in ("stale", "missing"):
         require(scores[case]["abstention"]["status"] == "pass", scores[case])
+
+    require(scores["incomplete"]["expected_source_recall"]["value"] == 0.5, "partial recall lost")
+    require(scores["difference"]["expected_source_recall"]["value"] == 1, "multi-source recall lost")
+    for case in ("over-abstain", "over-answer"):
+        require(scores[case]["abstention"]["status"] == "fail", scores[case])
 
     labels_path = root / "labels.json"
     write_json(labels_path, {
@@ -208,6 +227,15 @@ def ask_fixture(binary, teto, root):
         "evaluation_sha256": digest(evaluation), "cases_sha256": digest(cases_path),
         "manifest_sha256": digest(manifest_path), "snapshot_sha256": digest(good / "snapshot.json"),
         "cases": [
+            {"id": "supported", "claims": [{"group": "facts", "index": 0, "support": "supported",
+                                           "reason": "The first record states 17 units."}]},
+            {"id": "difference", "claims": [{"group": "synthesis", "index": 0, "support": "supported",
+                                            "reason": "The two readings differ by 21 minus 17."}]},
+            {"id": "incomplete", "claims": [{"group": "facts", "index": 0, "support": "supported",
+                                            "reason": "The first record states 17 units."}],
+             "contradiction_handling": "incorrect", "contradiction_reason": "The second reading is omitted."},
+            {"id": "over-answer", "claims": [{"group": "facts", "index": 0, "support": "unsupported",
+                                             "reason": "The record gives no temperature scale."}]},
             {"id": "unsupported", "claims": [{"group": "facts", "index": 0, "support": "unsupported",
                                             "reason": "The cited record gives 17 units, not 99."}]},
             {"id": "conflict", "claims": [{"group": "contradictions", "index": 0, "support": "supported",
@@ -236,8 +264,11 @@ def ask_fixture(binary, teto, root):
     ], check=True, timeout=60)
     replay = read_json(comparison)
     require(replay["after"]["review"] == read_json(report), "review changed during replay")
-    require(replay["before"]["structural"]["overall"]["outcomes"]["abstained"] == 2,
+    require(replay["before"]["structural"]["overall"]["outcomes"]["abstained"] == 3,
             "wrong accepted abstention count")
+    overall = replay["after"]["review"]["summary"]["overall"]
+    require(overall["answer_support"]["positive_rate"] == 4 / 6, "incorrect support rate")
+    require(overall["contradiction_handling"]["positive_rate"] == 0.5, "incorrect conflict rate")
     print(f"Baseline and independent-review checks passed. See {root}.")
 
 

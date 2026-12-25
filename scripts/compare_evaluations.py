@@ -47,6 +47,8 @@ def replay(root, scorer, labels=None):
                                labels.read_bytes() if labels else None)
     require(run["suite_id"] == manifest["suite_id"] and run["teto_revision"] == TETO_REVISION
             and all(run[key] == review[key] for key in INPUTS), "run provenance mismatch")
+    require(run["model_deployment"] == evaluation["config"]["model_deployment"],
+            "deployment differs from saved configuration")
     results = evaluation["results"]
     require([r["id"] for r in results] == [c["id"] for c in json.loads(read("cases"))],
             "result order differs from case order")
@@ -83,11 +85,14 @@ def replay(root, scorer, labels=None):
             "outcomes": outcomes, "structural": structural, "review": review}
 
 
-def compare(before, after):
-    require(all(before["run"][k] == after["run"][k] for k in PINS), "comparison pins differ")
+def compare(before, after, *, new_baseline=False):
+    pins = [k for k in PINS if not (new_baseline and k == "token_counter_sha256")]
+    require(all(before["run"][k] == after["run"][k] for k in pins), "comparison pins differ")
     require(before["settings"] == after["settings"], "model or context settings differ")
-    return {"schema_version": 1, "before": before, "after": after,
-            "same_deployment_label": before["run"]["model_deployment"] == after["run"]["model_deployment"],
+    same_deployment = before["run"]["model_deployment"] == after["run"]["model_deployment"]
+    require(new_baseline or same_deployment, "changed deployment requires --new-baseline")
+    return {"schema_version": 1, "before": before, "after": after, "new_baseline": new_baseline,
+            "same_deployment_label": same_deployment,
             "transitions": [{"id": key, "before": value, "after": after["outcomes"][key]}
                             for key, value in before["outcomes"].items()]}
 
@@ -98,10 +103,13 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--before-labels", type=Path)
     parser.add_argument("--after-labels", type=Path)
+    parser.add_argument("--new-baseline", action="store_true",
+                        help="Allow a different deployment and token counter for descriptive comparison")
     args = parser.parse_args()
     scorer = pinned_scorer(args.teto)
     write_json(args.output, compare(replay(args.before, scorer, args.before_labels),
-                                    replay(args.after, scorer, args.after_labels)))
+                                    replay(args.after, scorer, args.after_labels),
+                                    new_baseline=args.new_baseline))
 
 
 if __name__ == "__main__":

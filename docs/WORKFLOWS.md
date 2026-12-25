@@ -181,6 +181,15 @@ The command checks durable acceptance, reproduces both pinned Teto scores and
 aggregates, and requires matching annotations, manifest, snapshot, counter,
 model name and token settings. Compare deployment labels and verify the actual
 deployment and retrieval configuration separately. A changed deployment starts
-a new baseline. Rejection categories use known host error prefixes and retain
+a new baseline. Use `--new-baseline` to allow deployment and token-counter
+changes explicitly while keeping all evidence pins fixed. Rejection categories use known host error prefixes and retain
 unrecognized failures as other rejections. Only accepted answers without claims
 count as abstentions. Each language and scenario reports its own denominator.
+
+
+The nine-case development fixture includes single-source facts, multi-source
+synthesis, a missed conflict, partial source recall, and errors in both
+directions of the abstention decision. Synthetic labels exercise the rubric.
+Review summaries report `positive_rate` as supported claims or correctly
+handled conflicts divided by resolved labels only. Read it alongside coverage.
+Without resolved labels this rate is null.
