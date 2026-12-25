@@ -128,7 +128,9 @@ def ask_fixture(binary, teto, root):
                                 "over-answer": "温度为 17 摄氏度。",
                                 "difference": "两份读数相差 4 个单位。"}[case_id]
                         group = "synthesis" if case_id == "difference" else "facts"
-                        answer[group] = [{"text": text, "citations": [r["call_id"] for r in receipts]}]
+                        references = [r["output"]["cite"] for r in receipts]
+                        require(references == list(range(1, wanted + 1)), "wrong source references")
+                        answer[group] = [{"text": text, "citations": references}]
                     elif case_id == "over-abstain":
                         answer["evidence_gaps"] = ["No reading found."]
                     elif case_id == "stale":

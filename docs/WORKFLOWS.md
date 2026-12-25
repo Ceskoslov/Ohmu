@@ -25,15 +25,19 @@ prompt includes a citation example and a full abstention response. Every claim
 needs original-source citations. Each locator and quote is checked against immutable source bytes,
 including physical PDF page boundaries. This proves quote identity, not semantic
 support or inference correctness. Unsupported questions should return gaps.
-For `ask`, a model may cite a successful `ohmu_read_source` call by its
-`call_id` string in the citations array. Each ID must uniquely identify a
+For `ask`, the model receives a turn-local integer `cite` on each eligible
+`ohmu_read_source` output. A citations array such as `[1, 2]` references two
+successful reads. The mapping stays stable across model requests. The
+original `call_id` strings also work. Each ID must uniquely identify a
 receipt in this turn with a passage of at most 4096 bytes. Ohmu resolves the
 entire passage before validation. Explicit locator/quote objects remain
 supported. Accepted responses and downstream scores always use the expanded
 objects. Search, page and failed receipts cannot supply references.
 
 The model sees search previews of up to 96 Unicode characters plus an ellipsis,
-with source metadata reduced to the identifiers needed for navigation. Ranking,
+with source metadata reduced to the identifiers needed for navigation. Repeated
+hits in the visible request point to the first matching preview and retain
+their own scores. Preview numbers have no citation authority. Ranking,
 candidate count, exact source reads and persisted tool evidence are unchanged.
 Truncated, malformed or invented citations fail acceptance. Partial results
 include collected tool evidence, usage, elapsed time and an explicit reason.

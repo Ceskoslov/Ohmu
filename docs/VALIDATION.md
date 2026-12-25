@@ -316,3 +316,12 @@ snapshot via loopback yielded final request counts of 6,525 and 5,434 tokens
 and 1214 counters agreed on these requests, including the 256-token margin.
 The scripted terminal reply tests dispatch only. A live model may select
 different tools and still exhaust its budget.
+
+After the [Flash 1214 baseline](results/README.md#deepseek-flash-1214-baseline),
+the host started numbering source reads and compacting repeated search hits.
+Offline replay of that run's two budget failures measured 5,085 and 5,141 input
+tokens (previously 6,756 and 8,081) using the 1214 counter. Replaying the
+mistyped-reference case with scripted integer citations resolved both passages.
+The full workspace suite passed 70 tests. The local-host check, nine-case
+loopback evaluation and pinned producer check passed. These are offline checks
+of the follow-up changes. The published live baseline predates them.

@@ -407,3 +407,76 @@ async fn only_current_successful_source_reads_expand_to_verified_citations() {
         }
     }
 }
+
+struct RepeatedSearch;
+impl ModelAdapter for RepeatedSearch {
+    fn complete<'a>(&'a self, r: ModelRequest) -> BoxFuture<'a, Result<ModelResponse, ModelError>> {
+        Box::pin(async move {
+            if r.iteration == 0 {
+                return Ok(ModelResponse::tool_calls(
+                    (0..2)
+                        .map(|_| {
+                            ToolCall::new(
+                                "ohmu_search",
+                                json!({"query":"measured","collection":"sources"}),
+                            )
+                        })
+                        .collect(),
+                ));
+            }
+            let hits: Vec<_> = r
+                .context
+                .messages
+                .iter()
+                .filter_map(|msg| match msg {
+                    TranscriptMessage::Tool { receipt } => {
+                        Some(&receipt.output.as_ref().unwrap()["hits"][0])
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(hits.len(), 2);
+            assert_eq!(hits[0]["preview"], 1);
+            assert!(hits[0]["source"].get("origin").is_none());
+            assert!(hits[0]["source"]["revision"].is_string());
+            assert_eq!(hits[1]["same_as_preview"], 1);
+            assert!(hits[1].get("excerpt").is_none());
+            assert_eq!(hits[0]["score"], hits[1]["score"]);
+            Ok(ModelResponse::text(
+                json!({"facts":[{"text":"forged","citations":[1]}],
+                "synthesis":[],"contradictions":[],"evidence_gaps":[]})
+                .to_string(),
+            ))
+        })
+    }
+}
+
+#[tokio::test]
+async fn repeated_previews_preserve_evidence_and_cannot_be_cited_as_reads() {
+    let temp = tempdir().unwrap();
+    let wiki = Arc::new(Wiki::init(temp.path().join("wiki"), "test").unwrap());
+    citation(&wiki, &temp.path().join("source.md"));
+    let report = run_workflow(
+        wiki,
+        Arc::new(RepeatedSearch),
+        WorkflowKind::Ask,
+        "Question",
+        &temp.path().join("repeat.jsonl"),
+        WorkflowBudget::default(),
+        CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+    assert!(!report.accepted);
+    assert_eq!(
+        report.reason.as_deref(),
+        Some("invalid source read reference")
+    );
+    assert_eq!(report.evidence.len(), 2);
+    for output in report.evidence {
+        let hit = &output["hits"][0];
+        assert!(hit["source"]["origin"].is_string());
+        assert!(hit.get("preview").is_none());
+        assert!(hit["excerpt"].is_string());
+    }
+}
