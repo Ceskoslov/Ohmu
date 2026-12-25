@@ -316,6 +316,12 @@ independent Linux package check are complete.
 
 ### M6-A. Rehearse the follow-up offline
 
+**Status: rehearsed locally.** The [offline comparison](WORKFLOWS.md#offline-paired-evaluation)
+reproduced the original eight-case score byte for byte with the pinned Teto CLI.
+The original top-20 retrieval setup yielded four schema failures, two quote
+mismatches and two input-budget rejections, with zero eligible claims.
+Loopback tests separately cover accepted abstentions and reviewed claims.
+
 Prepare a comparison using the original case IDs, snapshot, annotations, and
 retrieval configuration. Replay saved or synthetic evidence through the
 existing scoring and review paths. Verify that schema failures, invalid

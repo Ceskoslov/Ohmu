@@ -154,3 +154,23 @@ python3 scripts/evaluation_review.py \
 Omit `--labels` to see how many judgments the run needs before a reviewer has
 entered any labels. The review tool checks file digests and claim references.
 It does not infer semantic scores from quote verification or invoke a model.
+
+## Offline paired evaluation
+
+Use completed evaluation directories with the original case order. To rehearse
+without contacting a provider, pass the same directory twice.
+
+```sh
+python3 scripts/compare_evaluations.py --before "$PILOT" --after "$FOLLOWUP" \
+  --teto "$TETO" --output "$PRIVATE_DIR/comparison.json"
+```
+
+Optional `--before-labels` and `--after-labels` bind independent review to each
+run. Keep the comparison private. It contains case IDs and review results.
+The command checks durable acceptance, reproduces both pinned Teto scores and
+aggregates, and requires matching annotations, manifest, snapshot, counter,
+model name and token settings. Compare deployment labels and verify the actual
+deployment and retrieval configuration separately. A changed deployment starts
+a new baseline. Rejection categories use known host error prefixes and retain
+unrecognized failures as other rejections. Only accepted answers without claims
+count as abstentions. Each language and scenario reports its own denominator.

@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 
+from compare_evaluations import PINS, compare, outcome
 from evaluation_review import review_evaluation, sha256, validate_manifest
 
 
@@ -27,6 +28,26 @@ def answer(*, fact=None, contradiction=None):
         "contradictions": [contradiction] if contradiction else [],
         "evidence_gaps": [],
     }
+
+
+class ComparisonTests(unittest.TestCase):
+    def test_rejections_are_never_abstentions(self):
+        for reason, expected in [
+            ("invalid type: string", "answer_schema"),
+            ("missing field `citations`", "answer_schema"),
+            ("source/catalog error: citation quote does not match its immutable UTF-8 source span",
+             "citation_span_mismatch"),
+            ("model request failed: final request exceeds input token budget (10 > 9)", "input_budget"),
+            ("query cancelled", "other_rejection"),
+        ]:
+            self.assertEqual(outcome(dict(accepted=False, abstained=True, reason=reason)), expected)
+
+    def test_changed_comparison_inputs(self):
+        run = dict.fromkeys(PINS, "original")
+        before = {"run": run, "settings": {}, "outcomes": {}}
+        for key in PINS:
+            with self.assertRaisesRegex(ValueError, "pins differ"):
+                compare(before, {**before, "run": {**run, key: "changed"}})
 
 
 class EvaluationReviewTests(unittest.TestCase):

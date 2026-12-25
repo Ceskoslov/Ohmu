@@ -229,6 +229,15 @@ def ask_fixture(binary, teto, root):
     require(pending_cases["conflict"]["contradiction_handling"] == "unscored", "missing label was scored")
     require(reviewed_cases["unsupported"]["claims"][0]["support"] == "unsupported", "unsupported claim passed")
     require(reviewed_cases["conflict"]["contradiction_handling"] == "correct", "conflict label was lost")
+    comparison = root / "comparison.json"
+    subprocess.run([
+        sys.executable, ROOT / "scripts/compare_evaluations.py", "--before", good, "--after", good,
+        "--after-labels", labels_path, "--output", comparison, "--teto", teto,
+    ], check=True, timeout=60)
+    replay = read_json(comparison)
+    require(replay["after"]["review"] == read_json(report), "review changed during replay")
+    require(replay["before"]["structural"]["overall"]["outcomes"]["abstained"] == 2,
+            "wrong accepted abstention count")
     print(f"Baseline and independent-review checks passed. See {root}.")
 
 

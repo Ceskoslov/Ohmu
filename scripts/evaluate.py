@@ -88,6 +88,17 @@ def load_inputs(args):
     return config, cases_bytes, cases
 
 
+def pinned_scorer(checkout):
+    teto_root = checkout.resolve(strict=True)
+    git = ["git", "-C", teto_root]
+    revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True, timeout=10).strip()
+    if revision != TETO_REVISION or subprocess.check_output(
+        [*git, "status", "--porcelain", "--untracked-files=no"], timeout=10,
+    ):
+        raise ValueError(f"expected clean Teto checkout at {TETO_REVISION}")
+    return (teto_root / ".venv/bin/teto").resolve(strict=True)
+
+
 def prepare_baseline(args, config, cases_bytes, case_count):
     if not isinstance(config.get("model_deployment"), str) or not config["model_deployment"].strip():
         raise ValueError("baseline configuration requires a pinned model_deployment identifier")
@@ -108,14 +119,7 @@ def prepare_baseline(args, config, cases_bytes, case_count):
     if reserved_calls > args.max_model_calls or reserved_cost > max_cost:
         raise ValueError("worst-case model-call or estimated cost reservation exceeds the run budget")
 
-    teto_root = args.teto.resolve(strict=True)
-    git = ["git", "-C", teto_root]
-    revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True, timeout=10).strip()
-    if revision != TETO_REVISION or subprocess.check_output(
-        [*git, "status", "--porcelain", "--untracked-files=no"], timeout=10,
-    ):
-        raise ValueError(f"expected clean Teto checkout at {TETO_REVISION}")
-    scorer = (teto_root / ".venv/bin/teto").resolve(strict=True)
+    scorer = pinned_scorer(args.teto)
     manifest_bytes = args.manifest.read_bytes()
     manifest = json.loads(manifest_bytes)
     snapshot = json.loads(subprocess.check_output(
@@ -133,7 +137,7 @@ def prepare_baseline(args, config, cases_bytes, case_count):
         "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         "producer_sha256": file_sha256(args.binary),
         "evaluator_sha256": file_sha256(Path(__file__)),
-        "teto_revision": revision,
+        "teto_revision": TETO_REVISION,
         "token_counter_sha256": file_sha256(counter),
         "model_deployment": config["model_deployment"],
         "budget": {
