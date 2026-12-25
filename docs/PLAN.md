@@ -134,7 +134,7 @@ bytes must not be silently discarded. Rollback uses recorded bytes, not an LLM.
 
 ## M3 — Nausicaa-powered synthesis and cited answers
 
-**Status: implementation complete; deterministic acceptance verified. Live evaluation remains opt-in and unmeasured. Depends on M1 and M2.**
+**Status: implementation complete; deterministic acceptance verified. Live evaluation is opt-in. See M6 for measured scope. Depends on M1 and M2.**
 
 See [WORKFLOWS](WORKFLOWS.md) for executable contracts and evidence limits.
 
@@ -331,6 +331,10 @@ check that cases without eligible claims remain unscored for human review.
 Use this rehearsal to verify the comparison procedure before a provider run.
 
 ### M6-B. Re-run the eight cases with an approved budget
+
+**Status: completed as a [new baseline](results/README.md#deepseek-flash-1214-baseline).**
+The provider changed deployments. Five answers passed acceptance and three
+were rejected. Independent semantic review remains open.
 
 Run the revised prompt on the same snapshot and cases with fixed retrieval
 settings. Record the provider deployment, counter revision, request limit,
